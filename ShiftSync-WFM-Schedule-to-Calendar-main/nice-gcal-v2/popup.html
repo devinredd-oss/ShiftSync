@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Nice → Google Calendar</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; width: 300px; padding: 16px; margin: 0; background: #fff; }
+    h2 { margin: 0 0 4px; font-size: 15px; color: #1a1a1a; }
+    .subtitle { font-size: 11px; color: #888; margin: 0 0 14px; }
+    .btn-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    button { padding: 9px 14px; border: none; border-radius: 6px; font-size: 13px; cursor: pointer; font-weight: 500; text-align: left; transition: background 0.15s; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #1a73e8; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #1557b0; }
+    .btn-secondary { background: #e8f0fe; color: #1a73e8; }
+    .btn-secondary:hover:not(:disabled) { background: #d2e3fc; }
+    .btn-outline { background: #f5f5f5; color: #444; font-weight: 400; }
+    .btn-outline:hover:not(:disabled) { background: #ebebeb; }
+    .divider { border: none; border-top: 1px solid #eee; margin: 10px 0; }
+    #status { font-size: 12px; line-height: 1.5; padding: 8px 10px; border-radius: 5px; display: none; white-space: pre-wrap; word-break: break-word; }
+    #status.info    { display:block; background:#e8f0fe; color:#1a73e8; }
+    #status.success { display:block; background:#e6f4ea; color:#137333; }
+    #status.error   { display:block; background:#fce8e6; color:#c5221f; }
+    #status.warning { display:block; background:#fef7e0; color:#7b5800; }
+    .agent-list { font-size: 11px; color: #555; margin-top: 6px; padding-left: 4px; }
+    .agent-list li { margin-bottom: 2px; list-style: none; }
+    .agent-list li::before { content: "• "; }
+    .debug-bar { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px; color: #aaa; }
+    .debug-bar input { cursor: pointer; }
+    .debug-bar label { cursor: pointer; user-select: none; }
+    .auto-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 12px; color: #333; font-weight: 500; }
+    .auto-bar input { cursor: pointer; }
+    .auto-bar label { cursor: pointer; user-select: none; }
+    .settings-section { margin-top: 6px; }
+    .settings-label { font-size: 11px; color: #666; margin-bottom: 3px; display: block; }
+    .settings-input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #ddd; border-radius: 5px; font-size: 12px; color: #333; outline: none; }
+    .settings-input:focus { border-color: #1a73e8; }
+    .settings-hint { font-size: 10px; color: #aaa; margin-top: 2px; }
+    #confirmPanel { display:none; }
+    .confirm-heading { font-size: 12px; font-weight: 600; color: #333; margin-bottom: 6px; }
+    .confirm-event { background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px; line-height: 1.6; }
+    .confirm-event strong { display: block; font-size: 13px; color: #1a1a1a; margin-bottom: 2px; }
+    .confirm-event span { color: #555; }
+    .confirm-warn { font-size: 11px; color: #7b5800; background: #fef7e0; border-radius: 4px; padding: 5px 8px; margin-bottom: 8px; }
+    .offset-row { margin-bottom: 10px; }
+    .offset-buttons { display: flex; gap: 6px; margin-top: 4px; }
+    .offset-btn { flex: 1; padding: 6px 4px; font-size: 11px; text-align: center; }
+    .offset-btn.active { background: #1a73e8; color: #fff; }
+  </style>
+</head>
+<body>
+  <h2>Nice → Google Calendar</h2>
+  <p class="subtitle">Sync schedules without the manual work</p>
+  <div id="mainButtons">
+    <div class="btn-group">
+      <button id="syncBtn" class="btn-primary">⚡ Sync This Agent</button>
+    </div>
+    <hr class="divider" />
+    <div class="btn-group">
+      <button id="exportBtn" class="btn-outline">↓ Download ICS File</button>
+    </div>
+  </div>
+  <div id="confirmPanel">
+    <p class="confirm-heading">⚠️ Please confirm this is your start time:</p>
+    <div class="confirm-event">
+      <strong id="confirmSummary"></strong>
+      <span id="confirmWhen"></span>
+    </div>
+    <div class="offset-row">
+      <label class="settings-label">Time looks off? Adjust before importing:</label>
+      <div class="offset-buttons">
+        <button type="button" id="offsetMinus" class="btn-outline offset-btn">− 1 hr</button>
+        <button type="button" id="offsetZero" class="btn-outline offset-btn active">On time</button>
+        <button type="button" id="offsetPlus" class="btn-outline offset-btn">+ 1 hr</button>
+      </div>
+    </div>
+    <div class="confirm-warn">If this looks wrong, cancel and check the Nice schedule tab.</div>
+    <div class="btn-group">
+      <button id="confirmBtn" class="btn-primary">✓ Correct — Import Now</button>
+      <button id="cancelConfirmBtn" class="btn-outline">✗ Cancel</button>
+    </div>
+  </div>
+  <div id="status"></div>
+  <ul id="agentList" class="agent-list" style="display:none"></ul>
+  <hr class="divider" style="margin-top:10px" />
+  <div class="settings-section">
+    <label class="settings-label" for="myCalendar">My Calendar Name</label>
+    <input type="text" id="myCalendar" class="settings-input" placeholder="e.g. Nice Schedule - April" />
+    <div class="settings-hint">Overrides auto-detection. Leave blank to detect from page.</div>
+  </div>
+  <div class="auto-bar" style="margin-top:8px">
+    <input type="checkbox" id="autoSync" />
+    <label for="autoSync">⚡ Auto-sync on page load</label>
+  </div>
+  <div class="debug-bar">
+    <input type="checkbox" id="debugMonday" />
+    <label for="debugMonday">🛠 Debug mode (imports Monday's events only)</label>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
